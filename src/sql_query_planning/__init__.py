@@ -29,6 +29,11 @@ from sql_query_planning.optimizer import (
     PreExecutionHintValidator,
     create_default_physical_prompt,
 )
+from sql_query_planning.protegi import (
+    OptimizationPhase,
+    ProTeGiOptimizer,
+    PromptCandidate,
+)
 
 __all__ = [
     "CatalogContextSerializer",
@@ -40,6 +45,7 @@ __all__ = [
     "ExecutionAccuracyEvaluator",
     "GradientJSONDecodeError",
     "GradientValidationError",
+    "OptimizationPhase",
     "PhysicalCriticPromptFormatter",
     "PhysicalDiagnosticGradient",
     "PhysicalOptimizationResult",
@@ -48,6 +54,8 @@ __all__ = [
     "PicardLevel3LogitFilter",
     "PostExecutionPlanVerifier",
     "PreExecutionHintValidator",
+    "ProTeGiOptimizer",
+    "PromptCandidate",
     "SemanticCriticPromptFormatter",
     "SemanticDiagnosticGradient",
     "SemanticPrompt",

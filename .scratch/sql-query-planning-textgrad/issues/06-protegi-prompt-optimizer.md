@@ -6,13 +6,13 @@ A prompt optimization engine driven by natural language gradient descent (ProTeG
 **Blocked by:**
 - 05 — Critic LLM Structured Dual-Interface Diagnostic Gradient Generator (`CriticLLM`).
 
-**Status:** ready-for-agent
+**Status:** closed
 
-- [ ] Implement the dual-component prompt representation (`PromptCandidate`) maintaining modular `operational_directives` and an `exemplar_bank`.
-- [ ] Build the prompt mutation engine using `Gemma 4 E4B`: consumes a parent prompt and aggregated diagnostic gradients (`SemanticDiagnosticGradient` or `PhysicalDiagnosticGradient`) to produce $k=3$ mutated prompt variants by editing directives or substituting deficient few-shot exemplars.
-- [ ] Implement the Phase 1 semantic reward function: $R_{\text{semantic}} = \text{EX}$ (the fraction of validation mini-batch queries returning identical tabular results to benchmark ground truth).
-- [ ] Implement the Phase 2 physical reward function: $R_{\text{physical}} = \mathbb{I}(\text{EX}=1 \land \text{verified}) \times \min\left(\frac{T_{\text{default}}}{T_{\text{hinted}}}, \text{MAX\_SPEEDUP}\right)$, penalizing timeouts, plan regressions, and ignored hints with zero reward.
-- [ ] Implement the UCB selection policy: calculate $UCB_i = \bar{R}_i + c \sqrt{\frac{\ln N}{n_i}}$ using configurable exploration coefficient $c$ (default $c = \sqrt{2}$), tracking cumulative evaluations $N$ and per-candidate counts $n_i$.
-- [ ] Implement beam pool management and pruning: maintain beam width $B=4$, expand each candidate by factor $k=3$ (yielding 12 variants), evaluate across validation mini-batches, prune underperforming candidates via UCB scores, and advance top candidates.
-- [ ] Record complete prompt lineages, mutation directives, mini-batch reward histories, and UCB trajectories to reproducible JSONL trace files.
-- [ ] Provide comprehensive unit tests verifying prompt candidate parsing, mathematical accuracy of UCB scores, phase-specific reward calculations, and candidate pruning mechanics.
+- [x] Implement the dual-component prompt representation (`PromptCandidate`) maintaining modular `operational_directives` and an `exemplar_bank`.
+- [x] Build the prompt mutation engine using `Gemma 4 E4B`: consumes a parent prompt and aggregated diagnostic gradients (`SemanticDiagnosticGradient` or `PhysicalDiagnosticGradient`) to produce $k=3$ mutated prompt variants by editing directives or substituting deficient few-shot exemplars.
+- [x] Implement the Phase 1 semantic reward function: $R_{\text{semantic}} = \text{EX}$ (the fraction of validation mini-batch queries returning identical tabular results to benchmark ground truth).
+- [x] Implement the Phase 2 physical reward function: $R_{\text{physical}} = \mathbb{I}(\text{EX}=1 \land \text{verified}) \times \min\left(\frac{T_{\text{default}}}{T_{\text{hinted}}}, \text{MAX\_SPEEDUP}\right)$, penalizing timeouts, plan regressions, and ignored hints with zero reward.
+- [x] Implement the UCB selection policy: calculate $UCB_i = \bar{R}_i + c \sqrt{\frac{\ln N}{n_i}}$ using configurable exploration coefficient $c$ (default $c = \sqrt{2}$), tracking cumulative evaluations $N$ and per-candidate counts $n_i$.
+- [x] Implement beam pool management and pruning: maintain beam width $B=4$, expand each candidate by factor $k=3$ (yielding 12 variants), evaluate across validation mini-batches, prune underperforming candidates via UCB scores, and advance top candidates.
+- [x] Record complete prompt lineages, mutation directives, mini-batch reward histories, and UCB trajectories to reproducible JSONL trace files.
+- [x] Provide comprehensive unit tests verifying prompt candidate parsing, mathematical accuracy of UCB scores, phase-specific reward calculations, and candidate pruning mechanics.
