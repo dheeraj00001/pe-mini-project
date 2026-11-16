@@ -7,12 +7,12 @@ A physical query optimization engine utilizing `Gemma 4 E4B` that synthesizes Po
 - 01 — Database Execution Sandbox, Transaction Safety & Telemetry (`DatabaseExecutor`)
 - 02 — Relational Catalog Reflection & Grounding Context Serializer (`CatalogContextSerializer`)
 
-**Status:** ready-for-agent
+**Status:** closed
 
-- [ ] Implement the prompt interface for `Gemma 4 E4B` to reason over baseline JSON execution plans, cardinality distributions, and index catalogs to synthesize valid `/*+ ... */` optimizer hints (`Leading`, `HashJoin`, `MergeJoin`, `NestLoop`, `IndexScan`, `SeqScan`, `IndexOnlyScan`).
-- [ ] Build a pre-execution hint validator that checks `pg_hint_plan` syntax and validates that referenced table aliases exist in the target query AST and that referenced indexes exist in the physical index catalog.
-- [ ] Implement pre-execution rejection: abort execution and return diagnostic errors if the LLM generates invalid hint syntax, non-existent table aliases, or unindexed column scans.
-- [ ] Implement post-execution plan inspection: analyze the executed `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` plan tree and PostgreSQL warning telemetry to certify that `pg_hint_plan` actually applied the requested physical plan operators.
-- [ ] Enforce hint-application verification: if hints were silently ignored by the DBMS planner, mark the attempt as unverified, reject runtime speedup metrics, and emit an explicit hint-ignored diagnostic flag.
-- [ ] For verified hinted executions, record differential telemetry: compute native speedup ratio ($T_{\text{default}} / T_{\text{hinted}}$), buffer read/hit reductions, and join tree differences against the baseline plan.
-- [ ] Provide unit and integration tests covering hint syntax validation, alias/index checking, detection of ignored hints in plan JSON, and differential telemetry computation.
+- [x] Implement the prompt interface for `Gemma 4 E4B` to reason over baseline JSON execution plans, cardinality distributions, and index catalogs to synthesize valid `/*+ ... */` optimizer hints (`Leading`, `HashJoin`, `MergeJoin`, `NestLoop`, `IndexScan`, `SeqScan`, `IndexOnlyScan`).
+- [x] Build a pre-execution hint validator that checks `pg_hint_plan` syntax and validates that referenced table aliases exist in the target query AST and that referenced indexes exist in the physical index catalog.
+- [x] Implement pre-execution rejection: abort execution and return diagnostic errors if the LLM generates invalid hint syntax, non-existent table aliases, or unindexed column scans.
+- [x] Implement post-execution plan inspection: analyze the executed `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` plan tree and PostgreSQL warning telemetry to certify that `pg_hint_plan` actually applied the requested physical plan operators.
+- [x] Enforce hint-application verification: if hints were silently ignored by the DBMS planner, mark the attempt as unverified, reject runtime speedup metrics, and emit an explicit hint-ignored diagnostic flag.
+- [x] For verified hinted executions, record differential telemetry: compute native speedup ratio ($T_{\text{default}} / T_{\text{hinted}}$), buffer read/hit reductions, and join tree differences against the baseline plan.
+- [x] Provide unit and integration tests covering hint syntax validation, alias/index checking, detection of ignored hints in plan JSON, and differential telemetry computation.
