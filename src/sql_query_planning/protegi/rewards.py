@@ -17,6 +17,8 @@ def compute_semantic_accuracy_reward(
         return 1.0 if getattr(result, "is_match") else 0.0
     if hasattr(result, "is_correct"):
         return 1.0 if getattr(result, "is_correct") else 0.0
+    if hasattr(result, "execution_accuracy") and getattr(result, "execution_accuracy") is not None:
+        return 1.0 if float(getattr(result, "execution_accuracy")) >= 1.0 else 0.0
     if isinstance(result, bool):
         return 1.0 if result else 0.0
     return 1.0 if float(result) >= 1.0 else 0.0

@@ -54,6 +54,10 @@ class PromptCandidate(BaseModel):
         default_factory=dict,
         description="Arbitrary execution or optimizer telemetry metadata.",
     )
+    is_frozen: bool = Field(
+        default=False,
+        description="Flag indicating if the prompt candidate is frozen/immutable.",
+    )
 
     @field_validator("operational_directives", mode="before")
     @classmethod
@@ -67,6 +71,9 @@ class PromptCandidate(BaseModel):
 
     def record_reward(self, reward: float) -> None:
         """Records an evaluation reward and updates cumulative and mean rewards."""
+        if self.is_frozen:
+            from sql_query_planning.pipeline.exceptions import PromptFreezingError
+            raise PromptFreezingError(f"Candidate {self.id} is frozen and immutable; cannot record reward.")
         r_float = float(reward)
         self.eval_count += 1
         self.reward_history.append(r_float)
