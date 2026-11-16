@@ -5,11 +5,11 @@ A metadata extraction and context serialization engine that reflects PostgreSQL 
 
 **Blocked by:** 01 — Database Execution Sandbox, Transaction Safety & Telemetry (`DatabaseExecutor`).
 
-**Status:** ready-for-agent
+**Status:** closed
 
-- [ ] Query `pg_namespace`, `pg_class`, `pg_attribute`, and `pg_constraint` to reflect table schemas, column data types, nullability, primary keys, foreign key relationships, and check constraints scoped to target benchmark schemas.
-- [ ] Query `pg_index` and `pg_class` to extract complete physical index definitions, capturing index names, index access methods (B-tree, Hash), unique flags, and indexed column sequences.
-- [ ] Query `pg_stats` and `pg_class` to retrieve table row count estimates (`reltuples`, `relpages`) and column statistics (`n_distinct`, `null_frac`, correlation, and histogram bounds) selectively for tables involved in the query.
-- [ ] Execute unhinted `EXPLAIN (COSTS, FORMAT JSON)` and parse the JSON execution plan tree internally into a structured representation of the default join tree, join operators, and scan access methods.
-- [ ] Implement a serializer that formats schema constraints, index definitions, column statistics, and baseline JSON plan trees into clean, deterministic Markdown/text context blocks for LLM prompt injection.
-- [ ] Provide comprehensive unit and integration tests verifying multi-namespace resolution, foreign key constraint extraction, accurate index catalog mapping, and robust JSON execution plan parsing.
+- [x] Query `pg_namespace`, `pg_class`, `pg_attribute`, and `pg_constraint` to reflect table schemas, column data types, nullability, primary keys, foreign key relationships, and check constraints scoped to target benchmark schemas.
+- [x] Query `pg_index` and `pg_class` to extract complete physical index definitions, capturing index names, index access methods (B-tree, Hash), unique flags, and indexed column sequences.
+- [x] Query `pg_stats` and `pg_class` to retrieve table row count estimates (`reltuples`, `relpages`) and column statistics (`n_distinct`, `null_frac`, correlation, and histogram bounds) selectively for tables involved in the query.
+- [x] Execute unhinted `EXPLAIN (COSTS, FORMAT JSON)` and parse the JSON execution plan tree internally into a structured representation of the default join tree, join operators, and scan access methods.
+- [x] Implement a serializer that formats schema constraints, index definitions, column statistics, and baseline JSON plan trees into clean, deterministic Markdown/text context blocks for LLM prompt injection.
+- [x] Provide comprehensive unit and integration tests verifying multi-namespace resolution, foreign key constraint extraction, accurate index catalog mapping, and robust JSON execution plan parsing.
