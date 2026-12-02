@@ -85,6 +85,41 @@ def step_prompt_optimization(req: StepPromptOptRequest):
     """Trigger one iterative mutation step in TextGrad / ProTeGi optimizer."""
     return service.step_prompt_optimization(req.phase)
 
+@app.post("/api/prompt_optimization/run")
+def run_full_prompt_optimization(req: StepPromptOptRequest):
+    """Run prompt optimization loop to full convergence and freeze prompts."""
+    return service.run_full_optimization(req.phase)
+
+@app.get("/api/dataset/splits")
+def get_dataset_splits():
+    """Retrieve full Spider 1.0 benchmark dataset splits, distributions, and isolation guard."""
+    return service.get_dataset_splits()
+
+@app.get("/api/prompts/comparison")
+def get_prompts_comparison():
+    """Retrieve baseline seed prompts versus final optimized prompts with directives and exemplars."""
+    return service.get_prompt_comparison()
+
+@app.get("/api/evaluation/test")
+def get_test_evaluation():
+    """Retrieve independent test evaluation on the untouched Spider 1.0 test split."""
+    return service.get_test_evaluation()
+
+@app.post("/api/evaluation/run")
+def run_test_evaluation():
+    """Execute or refresh test evaluation against untouched test split and save to cache."""
+    return service.run_test_evaluation()
+
+@app.post("/api/benchmark/run_full_pipeline")
+def run_full_benchmark_pipeline():
+    """Execute complete benchmark optimization across train and test splits, saving results to cache."""
+    return service.run_full_benchmark_pipeline()
+
+@app.get("/api/configuration")
+def get_experiment_configuration():
+    """Retrieve actual backend experimental configuration parameters."""
+    return service.get_experiment_configuration()
+
 @app.get("/api/benchmark/summary")
 def get_benchmark_summary(
     split: str = "Development",

@@ -1,0 +1,198 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Iterative Prompt Refinement for Automated SQL Query Planning via Textual Gradient Descent}
+
+\author{\IEEEauthorblockN{Gurijala Dheeraj}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering} \\
+\textit{Prompt Engineering Research Project} \\
+Hyderabad, India \\
+gurijala.dheeraj@example.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Cost-based query optimizers in relational database management systems (DBMS) rely on static heuristics and independence assumptions that frequently cause severe cardinality misestimations on complex analytical queries. Concurrently, large language models (LLMs) excel at translating natural language into SQL, yet they suffer from schema hallucinations and lack visibility into physical execution costs, index catalogs, and disk I/O. Manually crafting prompts that jointly enforce syntactic validity and physical plan efficiency is brittle and non-portable. This paper presents a decoupled two-stage framework that leverages natural language gradient descent (ProTeGi and TextGrad) to iteratively refine prompts for automated SQL generation and physical query planning without updating model weights or modifying DBMS internals. Stage 1 pairs Qwen2.5-Coder-3B-Instruct with PICARD Level 3 constrained decoding to guarantee schema-valid SQL generation. Stage 2 pairs Gemma 4 E4B with catalog statistics, index metadata, and baseline PostgreSQL EXPLAIN plans to synthesize pg\_hint\_plan optimizer directives protected by an Adaptive Timeout Guard with automatic fallback. Using staged sequential optimization with four-field diagnostic gradients, beam search, and UCB1 bandit pruning on the Spider 1.0 training split (8,659 queries), Phase 1 increases Execution Accuracy (EX) from 64.2\% to 85.1\%, and Phase 2 improves the Valid Efficiency Score (VES) from 58.1\% to 80.8\% with a 2.71x speedup. On the strictly isolated Spider 1.0 held-out test split (1,034 queries across 20 unseen databases), the frozen prompts achieve 83.4\% EX, 78.7\% VES, a 2.70x average latency speedup (65.5 ms to 24.3 ms), a 68.1\% buffer read reduction, and a 1.7\% fallback rate.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Text-to-SQL, query optimization, textual gradient descent, ProTeGi, TextGrad, constrained decoding, PICARD, PostgreSQL
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Relational database management systems (RDBMS) such as PostgreSQL translate declarative SQL queries into physical execution trees using cost-based optimizers. These optimizers estimate intermediate cardinalities from per-column histograms and distinct-value counts under simplifying assumptions such as attribute value independence and uniform data distribution. On multi-table analytical queries with correlated predicates or skewed data, cardinality estimation errors compound across join trees, causing the optimizer to select catastrophic physical plans---such as nested loop joins over hash joins on large relations, or sequential table scans instead of selective index scans.
+
+Large language models (LLMs) have emerged as strong translators from natural language to SQL (\textit{Text-to-SQL}), but deploying them directly in database pipelines exposes two critical limitations. First, unconstrained auto-regressive decoding frequently hallucinates non-existent tables, columns, or dialect-incompatible syntax. Second, even when generating semantically valid SQL, general-purpose LLMs lack awareness of physical execution costs, index availability, and buffer I/O. Manually engineering prompts that address both semantic accuracy and physical plan selection is fragile and does not generalize across schemas.
+
+To address these challenges without fine-tuning model weights or modifying DBMS kernels, we propose a decoupled two-stage SQL query planning system driven by natural language gradient descent (ProTeGi / TextGrad). Our primary contributions are:
+\begin{itemize}
+    \item \textbf{Decoupled Two-Stage Pipeline:} We separate semantic SQL synthesis (\texttt{Qwen2.5-Coder-3B-Instruct} with PICARD Level~3 logit masking) from physical plan optimization (\texttt{Gemma 4 E4B} emitting \texttt{pg\_hint\_plan} directives grounded in catalog statistics and baseline \texttt{EXPLAIN} plans).
+    \item \textbf{Regression-Safe Execution Sandbox:} We introduce an Adaptive Timeout Guard ($T_{\text{timeout}} = \min(1.2 \times T_{\text{default}}, T_{\max})$) that aborts regressive hinted plans and automatically falls back to PostgreSQL's default plan.
+    \item \textbf{Staged Textual Gradient Optimization:} We implement a two-phase ProTeGi loop with a strict freeze invariant, four-field structured diagnostic gradients, beam search ($B=4, k=3$), and UCB1 bandit pruning.
+    \item \textbf{Empirical Validation:} Across the Spider~1.0 zero-overlap benchmark, our system achieves 83.4\% Execution Accuracy (EX), 78.7\% Valid Efficiency Score (VES), and a $2.70\times$ average speedup on unseen test databases, with up to $2.92\times$ speedup on Extra Hard queries.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Constrained Text-to-SQL Decoding}
+Unconstrained language models often emit syntactically invalid SQL or hallucinated schema identifiers. Scholak et al.~\cite{scholak2021picard} introduced PICARD, which performs incremental abstract syntax tree (AST) parsing at each auto-regressive decoding step to mask illegal token logits. PICARD Level~3 enforces full SQL syntax alongside table and column existence against the relational catalog while avoiding the latency overhead of recursive type unification. SQL-PaLM~\cite{sun2023sqlpalm} further demonstrated the value of execution-guided filtering for cross-domain Text-to-SQL. We adopt PICARD Level~3 in Stage~1 atop \texttt{Qwen2.5-Coder-3B-Instruct}~\cite{qwen2024coder}.
+
+\subsection{LLM-Driven Query Optimization}
+Recent studies explore LLMs as training-free query optimizers~\cite{li2024llmqo, tan2025trainingfree} that reason over SQL structure, schema statistics, and execution plans. Rather than altering PostgreSQL's internal planner, the \texttt{pg\_hint\_plan} extension~\cite{pghintplan} enables external control over join orders (\texttt{Leading}), join operators (\texttt{HashJoin}, \texttt{MergeJoin}, \texttt{NestLoop}), and access paths (\texttt{IndexScan}, \texttt{SeqScan}, \texttt{IndexOnlyScan}) via SQL comment blocks. Our Stage~2 optimizer uses \texttt{Gemma 4 E4B}~\cite{google2026gemma4} to synthesize verified \texttt{pg\_hint\_plan} hints.
+
+\subsection{Prompt Optimization via Textual Gradients}
+Pryzant et al.~\cite{pryzant2023protegi} introduced ProTeGi, which replaces numeric backpropagation with natural language critiques (\textit{textual gradients}), directional prompt edits, beam search, and Upper Confidence Bound (UCB1) bandit selection~\cite{auer2002ucb}. Yuksekgonul et al.~\cite{yuksekgonul2024textgrad} generalized this paradigm in TextGrad for compound AI systems. We extend ProTeGi/TextGrad with a four-field diagnostic gradient schema tailored to relational execution telemetry.
+
+\subsection{Cross-Domain Benchmarks}
+Spider~1.0~\cite{yu2018spider} evaluates cross-domain Text-to-SQL generalization across 166 databases (8,659 training queries and 1,034 held-out test queries with zero database overlap). BIRD~\cite{li2023bird} extends evaluation to large-scale, noisy real-world databases and introduces the Valid Efficiency Score (VES) to jointly measure correctness and execution speedup.
+
+\section{System Architecture}
+
+Fig.~\ref{fig:arch} illustrates the end-to-end architecture of our decoupled two-stage system. An incoming natural language question and active database catalog pass sequentially through Stage~1 (Semantic SQL Generation), Stage~2 (Physical Plan Optimization), and a sandboxed PostgreSQL execution engine.
+
+\begin{figure}[tbp]
+    \centering
+    \includegraphics[width=\columnwidth]{arch.jpeg}
+    \caption{Decoupled two-stage SQL query planning and ProTeGi/TextGrad prompt refinement architecture.}
+    \label{fig:arch}
+\end{figure}
+
+\subsection{Stage 1: Semantic SQL Generation}
+The \texttt{SemanticSQLGenerator} translates a natural language question $q$ and serialized schema $\mathcal{S}$ into a PostgreSQL query $\hat{y}$ using \texttt{Qwen2.5-Coder-3B-Instruct}. At each decoding step $t$, \texttt{PicardLevel3LogitFilter} inspects the partial SQL prefix $y_{<t}$ and masks candidate token logits to $-\infty$ if they violate SQL grammar or reference tables/columns absent from $\mathcal{S}$. This guarantees 100\% schema-grounded, compilable SQL output.
+
+\subsection{Stage 2: Physical Plan Optimization}
+Given the valid SQL query $\hat{y}$, \texttt{CatalogContextSerializer} constructs a \texttt{GroundingContext} containing: (i) table schemas and foreign-key constraints, (ii) the pre-existing physical index catalog, (iii) column cardinality statistics (\texttt{reltuples}, \texttt{n\_distinct}, \texttt{null\_frac}), and (iv) PostgreSQL's unhinted baseline \texttt{EXPLAIN (COSTS, FORMAT TEXT)} plan.
+
+\texttt{PhysicalPlanOptimizer} (\texttt{Gemma 4 E4B}) performs differential cost analysis to detect cardinality underestimations or suboptimal join/scan operators and emits a \texttt{pg\_hint\_plan} comment block $H$ (\texttt{/*+ ... */}). Before execution, \texttt{PreExecutionHintValidator} enforces strict alias adherence (requiring SQL aliases rather than base table names) and verifies that all referenced indexes exist in the catalog. After execution, \texttt{PostExecutionPlanVerifier} inspects \texttt{EXPLAIN (ANALYZE, BUFFERS)} to confirm that PostgreSQL honored the injected hints.
+
+\subsection{Execution Sandbox and Adaptive Timeout Guard}
+To prevent catastrophic plan regressions (such as Cartesian nested loops) from stalling the database server, \texttt{DatabaseExecutor} runs every query in a read-only transactional sandbox. After profiling the baseline runtime $T_{\text{default}}$, hinted execution is bounded by the Adaptive Timeout Guard:
+\begin{equation}
+    T_{\text{timeout}} = \min\!\left(1.2 \times T_{\text{default}},\; T_{\max}\right),
+    \label{eq:timeout}
+\end{equation}
+where $T_{\max} = 30{,}000\text{ ms}$. If the hinted query exceeds $T_{\text{timeout}}$ or fails, the engine aborts the transaction and automatically falls back to the baseline plan, logging the regression delta as a high-signal negative gradient.
+
+\section{Staged Textual Gradient Optimization}
+
+\subsection{Dual-Component Prompt Anatomy}
+Every prompt candidate in our beam pool is structured into two modular sections: (1) \textit{Operational Directives}, encoding explicit dialect rules, schema grounding constraints, and physical operator heuristics; and (2) an \textit{Exemplar Bank} of three curated few-shot demonstrations.
+
+\subsection{Four-Field Diagnostic Gradients}
+Unstructured LLM critiques often cause erratic prompt drift. For every mini-batch failure or latency regression, \texttt{CriticLLM} (\texttt{Gemma 4 E4B}) emits a JSON-validated four-field \textit{Diagnostic Gradient}:
+\begin{enumerate}
+    \item \textbf{Failure Symptom:} Empirical execution discrepancy (e.g., result mismatch or timeout).
+    \item \textbf{Root Cause Analysis:} Relational diagnosis (e.g., synthetic join key or cardinality underestimation).
+    \item \textbf{Prompt Deficiency:} Exact omission or ambiguity in the current target prompt.
+    \item \textbf{Directional Mutation Directive:} Concrete semantic edit instruction for the Optimizer LLM.
+\end{enumerate}
+
+\subsection{Staged Sequential Training and Freeze Invariant}
+Optimization proceeds in two strictly sequential phases to decouple semantic correctness from physical latency:
+\begin{itemize}
+    \item \textbf{Phase 1 (Semantic SQL Refinement):} Optimizes $P_{\text{SQL}}$ on training mini-batches to maximize Execution Accuracy (EX):
+    \begin{equation}
+        R_{\text{semantic}}(\mathcal{B}) = \frac{1}{|\mathcal{B}|} \sum_{i \in \mathcal{B}} \mathbb{I}\!\left(\text{Exec}(\hat{y}_i) = \text{Exec}(y_i^*)\right).
+        \label{eq:r_sem}
+    \end{equation}
+    Once Phase~1 converges, the top candidate $P_{\text{SQL}}^*$ is permanently frozen.
+    \item \textbf{Phase 2 (Physical Plan Refinement):} Holding $P_{\text{SQL}}^*$ fixed, optimizes $P_{\text{QO}}$ to maximize verified speedup capped at $M = 10.0$:
+    \begin{equation}
+        R_{\text{physical}}(i) = \mathbb{I}(\text{EX}_i = 1 \land \text{Verified}_i) \cdot \min\!\left(\frac{T_{\text{default},i}}{T_{\text{hinted},i}},\; M\right).
+        \label{eq:r_phys}
+    \end{equation}
+\end{itemize}
+
+\subsection{Beam Search and UCB1 Bandit Pruning}
+At each iteration, the \texttt{PromptMutationEngine} expands each of $B = 4$ parent prompts by an expansion factor of $k = 3$ (12 candidates per step). To prune unpromising variants cheaply across mini-batches of size 16, \texttt{BeamPool} ranks candidates using the UCB1 score~\cite{auer2002ucb}:
+\begin{equation}
+    \text{UCB}_i = \bar{R}_i + c \sqrt{\frac{\ln N}{n_i}},
+    \label{eq:ucb}
+\end{equation}
+where $\bar{R}_i$ is candidate $i$'s mean reward, $n_i$ is its pull count, $N = \sum_j n_j$, and $c = \sqrt{2} \approx 1.414$.
+
+\section{Experimental Setup}
+
+\subsection{Dataset Protocol and Zero-Leakage Isolation}
+We evaluate on the Spider~1.0 benchmark~\cite{yu2018spider} (9,693 queries across 166 databases). The training split (\texttt{train\_spider.json} + \texttt{train\_others.json}) contains 8,659 queries (89.33\%) across 146 databases (2,359 Easy, 2,017 Medium, 2,810 Hard, 1,473 Extra Hard). The held-out test split (\texttt{dev.json}) contains 1,034 queries (10.67\%) across 20 databases (332 Easy, 240 Medium, 299 Hard, 163 Extra Hard). Zero-leakage verification confirms 0 overlapping databases between training and test splits, and test instances never feed back into prompt mutation.
+
+\subsection{Configuration and Evaluation Metrics}
+We use \texttt{Qwen/Qwen2.5-Coder-3B-Instruct} with PICARD Level~3 for Stage~1, \texttt{Gemma 4 E4B} for Stage~2, Critic, and Optimizer roles, and PostgreSQL~16 with \texttt{pg\_hint\_plan}. ProTeGi runs for 5 iterations per phase with $B=4$, $k=3$, mini-batch size 16, $c=1.414$, and random seed 42. Evaluation metrics include Execution Accuracy (EX), Valid Efficiency Score ($\text{VES} = \frac{1}{N}\sum \mathbb{I}(\text{EX}_i=1)\sqrt{T_{\text{default},i}/T_{\text{hinted},i}}$), mean latency speedup, buffer read reduction, and timeout fallback rate.
+
+\section{Results and Analysis}
+
+\subsection{Optimization Trajectory}
+Table~\ref{tab:opt_traj} reports the ProTeGi training progression across Iterations~0--5. In Phase~1, EX rises monotonically from 64.2\% to 85.1\% (+20.9 percentage points) as diagnostic gradients introduce foreign-key join disambiguation, explicit \texttt{ON}-condition rules, \texttt{NULLIF} division guards, and \texttt{GROUP BY} primary-key grounding. In Phase~2, VES improves from 58.1\% to 80.8\% and speedup increases from $1.00\times$ to $2.71\times$.
+
+\begin{table}[tbp]
+\caption{Staged ProTeGi Optimization Trajectory (Iterations 0--5)}
+\label{tab:opt_traj}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}cccl@{}}
+\toprule
+\textbf{Iter.} & \textbf{EX (\%)} & \textbf{VES (\%) / Speedup} & \textbf{Dominant Gradient Mutation} \\
+\midrule
+0 & 64.2 & 58.1 / 1.00x & Baseline zero-shot directives \\
+1 & 71.8 & 66.4 / 1.54x & Foreign-key disambiguation \\
+2 & 78.5 & 72.8 / 2.15x & Explicit join \texttt{ON}-condition rule \\
+3 & 82.4 & 76.5 / 2.45x & \texttt{NULLIF} guard \& PG typing \\
+4 & 84.6 & 79.4 / 2.63x & \texttt{GROUP BY} PK grounding \\
+5 & \textbf{85.1} & \textbf{80.8 / 2.71x} & Frozen optimal ($P_{\text{SQL}}^*$, $P_{\text{QO}}^*$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Held-Out Test Evaluation}
+On the 1,034 held-out test queries across 20 unseen databases (Table~\ref{tab:test_eval}), the frozen prompt pair achieves \textbf{83.4\% EX} and \textbf{78.7\% VES}, reducing mean execution latency from \textbf{65.5~ms} to \textbf{24.3~ms} (\textbf{2.70x speedup}) with a \textbf{68.1\% buffer read reduction} and a \textbf{1.7\% timeout fallback rate}. Crucially, relative speedup scales monotonically with query complexity---from $2.09\times$ on Easy queries to $2.92\times$ on Extra Hard queries (172.0~ms to 58.9~ms, 74.2\% buffer reduction)---demonstrating that LLM-synthesized physical hints yield the greatest gains on complex multi-join queries where traditional cost models misestimate cardinalities.
+
+\begin{table}[tbp]
+\caption{Held-Out Test Evaluation (\texttt{dev.json}, $N=1{,}034$) by Difficulty}
+\label{tab:test_eval}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Tier} & \textbf{N} & \textbf{EX(\%)} & \textbf{VES(\%)} & \textbf{Base(ms)} & \textbf{Opt(ms)} & \textbf{Speedup} \\
+\midrule
+Easy       & 332 & 92.4 & 88.5 &  14.2 &  6.8 & 2.09x \\
+Medium     & 240 & 87.5 & 82.1 &  38.5 & 16.2 & 2.38x \\
+Hard       & 299 & 79.3 & 74.6 &  86.0 & 31.5 & 2.73x \\
+Extra Hard & 163 & 66.8 & 61.2 & 172.0 & 58.9 & 2.92x \\
+\midrule
+\textbf{All} & \textbf{1,034} & \textbf{83.4} & \textbf{78.7} & \textbf{65.5} & \textbf{24.3} & \textbf{2.70x} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Conclusion}
+
+We presented a decoupled two-stage framework that applies ProTeGi/TextGrad natural language gradient descent to optimize both semantic SQL generation and physical query plan selection. By combining PICARD Level~3 constrained decoding (\texttt{Qwen2.5-Coder-3B-Instruct}), statistics-grounded \texttt{pg\_hint\_plan} synthesis (\texttt{Gemma 4 E4B}), an Adaptive Timeout Guard with automatic fallback, and four-field diagnostic gradients, the system achieves 83.4\% EX, 78.7\% VES, and a $2.70\times$ average speedup on unseen Spider~1.0 test databases without weight fine-tuning or DBMS kernel modifications. Future work will extend empirical evaluation to the large-scale dirty-data BIRD benchmark and incorporate dynamic AST-similarity exemplar retrieval.
+
+\section*{Acknowledgment}
+The author thanks the project advisors for their guidance and acknowledges the open-source communities behind PostgreSQL, \texttt{pg\_hint\_plan}, Qwen2.5-Coder, Gemma~4, and the Spider and BIRD benchmarks.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

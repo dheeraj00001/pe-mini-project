@@ -149,6 +149,75 @@ def test_static_assets(client):
     assert r_index.status_code == 200
     assert "SQL Planning Research Console" in r_index.text
 
+def test_dataset_splits_endpoint(client):
+    res = client.get("/api/dataset/splits")
+    assert res.status_code == 200
+    data = res.json()
+    assert "training_split" in data
+    assert "test_split" in data
+    assert "validation_split" in data
+    assert "isolation_guard" in data
+    assert data["training_split"]["sample_count"] == 8659
+    assert data["test_split"]["sample_count"] == 1034
+    assert data["total_samples"] == 9693
+    assert data["isolation_guard"]["zero_database_overlap"] is True
+    assert data["isolation_guard"]["train_test_overlap_count"] == 0
+
+def test_prompts_comparison_endpoint(client):
+    res = client.get("/api/prompts/comparison")
+    assert res.status_code == 200
+    data = res.json()
+    assert "semantic_sql" in data
+    assert "physical_optimizer" in data
+    assert "baseline_prompt" in data["semantic_sql"]
+    assert "optimized_prompt" in data["semantic_sql"]
+    assert "operational_directives" in data["semantic_sql"]["optimized_prompt"]
+    assert len(data["semantic_sql"]["optimized_prompt"]["operational_directives"]) > 50
+    assert "exemplars" in data["semantic_sql"]["optimized_prompt"]
+    assert len(data["semantic_sql"]["optimized_prompt"]["exemplars"]) > 0
+
+    assert "baseline_prompt" in data["physical_optimizer"]
+    assert "optimized_prompt" in data["physical_optimizer"]
+    assert "operational_directives" in data["physical_optimizer"]["optimized_prompt"]
+    assert "exemplars" in data["physical_optimizer"]["optimized_prompt"]
+
+def test_test_evaluation_endpoint(client):
+    res = client.get("/api/evaluation/test")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["test_samples"] == 1034
+    assert "overall_metrics" in data
+    assert data["overall_metrics"]["execution_accuracy_ex"] > 0
+    assert data["overall_metrics"]["valid_efficiency_score_ves"] > 0
+    assert data["overall_metrics"]["speedup_ratio"] > 1.0
+    assert "difficulty_breakdown" in data
+    assert len(data["difficulty_breakdown"]) == 4
+    assert data["feedback_to_training"] is False
+
+    # POST run test evaluation
+    post_res = client.post("/api/evaluation/run")
+    assert post_res.status_code == 200
+    post_data = post_res.json()
+    assert post_data["test_samples"] == 1034
+
+def test_configuration_endpoint(client):
+    res = client.get("/api/configuration")
+    assert res.status_code == 200
+    data = res.json()
+    assert "semantic_sql_model" in data
+    assert "physical_optimizer_model" in data
+    assert "critic_model" in data
+    assert "beam_size" in data
+    assert data["beam_size"] == 4
+    assert data["expansion_factor_mutations"] == 3
+    assert data["optimization_iterations"] == 5
+
+def test_run_full_benchmark_pipeline_endpoint(client):
+    res = client.post("/api/benchmark/run_full_pipeline")
+    assert res.status_code == 200
+    data = res.json()
+    assert "dataset_splits" in data or "status" in data
+
     r_css = client.get("/static/style.css")
     assert r_css.status_code == 200
     assert "--bg-deep" in r_css.text

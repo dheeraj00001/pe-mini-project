@@ -10,3 +10,6 @@ htmlcov/
 .venv
 env/
 venv/
+*.egg-info/
+.scratch/
+pharmacy.dat

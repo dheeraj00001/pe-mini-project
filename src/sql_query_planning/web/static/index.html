@@ -3,625 +3,792 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SQL Planning Research Console — Automated Query Planning via TextGrad</title>
+  <title>Benchmark Training & Evaluation Dashboard — SQL Planning Research Console</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
-<body>
+<body class="dashboard-body">
 
-  <!-- Navigation & Console Header -->
+  <!-- Top Sticky Header -->
   <header class="console-header">
-    <div class="header-branding">
-      <span class="terminal-indicator"></span>
-      <div class="console-title">
-        SQL Planning Research Console
+    <div class="header-inner">
+      <div class="header-branding">
+        <span class="status-dot-pulse"></span>
+        <div class="branding-text">
+          <span class="brand-title">SQL Planning Research Console</span>
+          <span class="brand-sub">TextGrad &bull; ProTeGi Optimizer</span>
+        </div>
         <span class="badge-tag cyan">v1.0.0</span>
       </div>
-    </div>
 
-    <!-- Section Navigation Tabs -->
-    <nav class="nav-tabs" role="tablist">
-      <button class="nav-tab-btn active" data-target="view-query-lab" id="tab-query-lab">
-        <span>Query Lab</span>
-      </button>
-      <button class="nav-tab-btn" data-target="view-prompt-opt" id="tab-prompt-opt">
-        <span>Prompt Optimization</span>
-      </button>
-      <button class="nav-tab-btn" data-target="view-benchmark" id="tab-benchmark">
-        <span>Benchmark Evaluation</span>
-      </button>
-      <button class="nav-tab-btn" data-target="view-history" id="tab-history">
-        <span>Experiment History</span>
-      </button>
-    </nav>
+      <!-- Navigation Tabs -->
+      <nav class="nav-links" role="tablist">
+        <a href="#section-dataset" class="nav-item active" data-target="section-dataset">Dataset Split</a>
+        <a href="#section-training" class="nav-item" data-target="section-training">Training & Opt</a>
+        <a href="#section-graphs" class="nav-item" data-target="section-graphs">Evolution Graphs</a>
+        <a href="#section-prompts" class="nav-item" data-target="section-prompts">Final Prompts</a>
+        <a href="#section-evaluation" class="nav-item" data-target="section-evaluation">Test Evaluation</a>
+        <a href="#section-config" class="nav-item" data-target="section-config">Configuration</a>
+        <a href="#section-querylab" class="nav-item nav-item-tool" data-target="section-querylab">Query Lab</a>
+      </nav>
 
-    <!-- Header Status Indicator -->
-    <div class="header-status">
-      <span class="badge-tag emerald" id="system-status-badge">● System Connected</span>
+      <!-- Cache & System Status Pill -->
+      <div class="header-actions">
+        <span class="badge-tag emerald" id="cache-indicator-pill" title="Saved benchmark data loaded instantly. LLMs are unloaded.">
+          <span class="cache-icon">&check;</span> Cached (LLMs Unloaded)
+        </span>
+        <button class="btn-action" id="btn-recompute-benchmark" style="font-size: 0.74rem; padding: 5px 12px;" title="Re-run pipeline across whole train and test splits">
+          <span id="recompute-spinner" style="display: none;">&bull;</span>
+          <span>Re-run Full Benchmark</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Main Views Container -->
-  <main class="app-container">
+  <main class="dashboard-container">
 
     <!-- ====================================================================
-         1. QUERY LAB — PRIMARY WORKSPACE
+         HERO SECTION: Awwwards-Tier Technical Research Statement
          ==================================================================== -->
-    <section class="console-view active" id="view-query-lab">
-      <div class="view-header">
-        <h1 class="view-heading">Query Lab</h1>
-        <p class="view-subheading">Execute natural-language questions, inspect PICARD token constraints, compare default vs optimized physical plans, and verify actual execution speedup.</p>
+    <section class="hero-section" id="hero">
+      <div class="hero-content">
+        <div class="hero-eyebrow">
+          <span class="mono-label">BENCHMARK-BASED PROMPT OPTIMIZATION PIPELINE</span>
+          <span class="separator-bullet">&bull;</span>
+          <span class="mono-label accent-cyan">SPIDER 1.0 CROSS-DATABASE PROTOCOL</span>
+        </div>
+
+        <h1 class="hero-heading">
+          Benchmark Training &amp; Evaluation Dashboard
+        </h1>
+
+        <p class="hero-subtext">
+          Automated natural-language gradient descent for Semantic SQL translation and PostgreSQL physical plan hint synthesis under strict dataset split isolation.
+        </p>
+
+        <!-- Technical Metadata Strip -->
+        <div class="hero-meta-strip">
+          <div class="meta-item">
+            <span class="meta-label">Optimization Protocol</span>
+            <span class="meta-value">2-Phase Staged ProTeGi</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Models</span>
+            <span class="meta-value">Qwen2.5-Coder-3B &bull; Gemma 4 E4B</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Execution Target</span>
+            <span class="meta-value">PostgreSQL 16 + pg_hint_plan</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Split Invariant</span>
+            <span class="meta-value accent-emerald">0 Database Overlap (Zero-Leakage)</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Evaluation State</span>
+            <span class="meta-value accent-cyan">Frozen Prompts (P_SQL* + P_QO*)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 1: DATASET SPLIT
+         ==================================================================== -->
+    <section class="research-section" id="section-dataset">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">01</span>
+          <span class="section-title">Dataset Split &amp; Isolation Guard</span>
+        </div>
+        <p class="section-desc">
+          Formal division of the Spider 1.0 benchmark into training and held-out evaluation splits. Test databases are strictly isolated to prevent prompt overfitting and data leakage.
+        </p>
       </div>
 
-      <div class="query-lab-grid">
-        <!-- Sidebar: Database Selector & Schema Explorer -->
-        <aside class="schema-sidebar">
-          <div class="sidebar-section-title">
-            <span>Database Selection</span>
+      <!-- Split Overview Metric Bar -->
+      <div class="split-kpi-grid">
+        <div class="split-kpi-card">
+          <span class="kpi-label">Total Benchmark Samples</span>
+          <div class="kpi-val" id="split-total-samples">9,693</div>
+          <span class="kpi-sub">Across 166 relational databases</span>
+        </div>
+
+        <div class="split-kpi-card">
+          <span class="kpi-label">Training Split</span>
+          <div class="kpi-val accent-cyan" id="split-train-samples">8,659</div>
+          <span class="kpi-sub">89.33% &bull; 146 Databases (train_spider + others)</span>
+        </div>
+
+        <div class="split-kpi-card">
+          <span class="kpi-label">Validation Split</span>
+          <div class="kpi-val muted" id="split-val-samples">Mini-Batch CV</div>
+          <span class="kpi-sub">Bandit batch size = 16 (Within-train protocol)</span>
+        </div>
+
+        <div class="split-kpi-card highlight-emerald">
+          <span class="kpi-label">Held-Out Test Split</span>
+          <div class="kpi-val accent-emerald" id="split-test-samples">1,034</div>
+          <span class="kpi-sub">10.67% &bull; 20 Unseen Databases (dev.json)</span>
+        </div>
+      </div>
+
+      <!-- Split Proportion Visual Bar -->
+      <div class="proportion-bar-container">
+        <div class="proportion-labels">
+          <span>Training Split: 8,659 (89.3%)</span>
+          <span>Held-Out Test Split: 1,034 (10.7%)</span>
+        </div>
+        <div class="proportion-bar-track">
+          <div class="proportion-fill-train" style="width: 89.33%;"></div>
+          <div class="proportion-fill-test" style="width: 10.67%;"></div>
+        </div>
+      </div>
+
+      <!-- Difficulty Distributions Table -->
+      <div class="technical-table-card">
+        <div class="card-header-bar">
+          <span class="card-heading">Query Difficulty Distribution Across Splits</span>
+          <span class="badge-tag">Spider 1.0 AST Complexity</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="research-table">
+            <thead>
+              <tr>
+                <th>Difficulty Tier</th>
+                <th>Training Samples (Count)</th>
+                <th>Training Share (%)</th>
+                <th>Test Samples (Count)</th>
+                <th>Test Share (%)</th>
+                <th>Distribution Alignment</th>
+              </tr>
+            </thead>
+            <tbody id="dataset-distribution-tbody">
+              <tr>
+                <td><span class="tier-pill easy">Easy</span></td>
+                <td>2,359</td>
+                <td>27.2%</td>
+                <td>332</td>
+                <td>32.1%</td>
+                <td>
+                  <div class="diff-bar-wrapper">
+                    <div class="mini-bar train" style="width: 27%;"></div>
+                    <div class="mini-bar test" style="width: 32%;"></div>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="tier-pill medium">Medium</span></td>
+                <td>2,017</td>
+                <td>23.3%</td>
+                <td>240</td>
+                <td>23.2%</td>
+                <td>
+                  <div class="diff-bar-wrapper">
+                    <div class="mini-bar train" style="width: 23%;"></div>
+                    <div class="mini-bar test" style="width: 23%;"></div>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="tier-pill hard">Hard</span></td>
+                <td>2,810</td>
+                <td>32.5%</td>
+                <td>299</td>
+                <td>28.9%</td>
+                <td>
+                  <div class="diff-bar-wrapper">
+                    <div class="mini-bar train" style="width: 33%;"></div>
+                    <div class="mini-bar test" style="width: 29%;"></div>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="tier-pill extra-hard">Extra Hard</span></td>
+                <td>1,473</td>
+                <td>17.0%</td>
+                <td>163</td>
+                <td>15.8%</td>
+                <td>
+                  <div class="diff-bar-wrapper">
+                    <div class="mini-bar train" style="width: 17%;"></div>
+                    <div class="mini-bar test" style="width: 16%;"></div>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Zero-Leakage Split Isolation Callout -->
+      <div class="isolation-guard-card">
+        <div class="isolation-header">
+          <span class="shield-icon">&block;</span>
+          <span class="isolation-title">Zero-Leakage Split Isolation Invariant</span>
+          <span class="badge-tag emerald">STRICTLY ENFORCED</span>
+        </div>
+        <p class="isolation-text" id="isolation-statement">
+          The Spider 1.0 benchmark protocol guarantees that all 20 test databases (dev.json) are completely disjoint from the 146 training databases (overlap = 0). The optimization engine programmatically isolates the test split: test instances are forbidden from entering the ProTeGi prompt mutation loop, calculating bandit rewards, or generating textual gradients.
+        </p>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 2: TRAINING & PROMPT OPTIMIZATION
+         ==================================================================== -->
+    <section class="research-section" id="section-training">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">02</span>
+          <span class="section-title">Training &amp; Iterative Prompt Optimization</span>
+        </div>
+        <p class="section-desc">
+          Natural-language gradient descent engine driving dual-component prompt candidate mutations across training mini-batches. Phase 1 (Semantic SQL) freezes before Phase 2 (Physical Planning) executes.
+        </p>
+      </div>
+
+      <!-- Optimization Controller Bar -->
+      <div class="opt-controls-bar">
+        <div class="phase-selector-pill">
+          <button class="phase-toggle-btn active" id="btn-toggle-phase1" data-phase="Phase 1: Semantic SQL">
+            Phase 1: Semantic SQL
+          </button>
+          <button class="phase-toggle-btn" id="btn-toggle-phase2" data-phase="Phase 2: Physical Planning">
+            Phase 2: Physical Plan
+          </button>
+        </div>
+
+        <div class="opt-action-group">
+          <div class="opt-status-badge" id="opt-progress-indicator">
+            <span class="dot-frozen">🔒</span>
+            <span id="opt-status-text">Phase 1 Frozen: Optimal P_SQL* Locked</span>
+          </div>
+
+          <button class="btn-action" id="btn-step-iteration" title="Advance one iterative optimization step">
+            <span>Step Iteration (+1)</span>
+          </button>
+
+          <button class="btn-action primary" id="btn-run-full-opt" title="Run optimization to convergence">
+            <span>Run Pipeline (5 Steps)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Current Iteration & Best Candidate Cards -->
+      <div class="bento-two-col">
+        <!-- Card 1: Current Best Candidate -->
+        <div class="technical-panel">
+          <div class="card-header-bar">
+            <span class="card-heading">Current Best Prompt Candidate</span>
+            <span class="badge-tag emerald" id="best-candidate-badge">Candidate A (v5.0 - P_SQL*)</span>
+          </div>
+
+          <div class="prompt-text-box" id="best-candidate-directives">
+            Loading prompt candidate directives...
+          </div>
+
+          <div class="best-candidate-footer">
+            <div class="score-pill-group">
+              <span class="badge-tag cyan" id="best-candidate-score-tag">EX Score: 85.1%</span>
+              <span class="badge-tag" id="best-candidate-ucb-tag">UCB: 0.895</span>
+              <span class="badge-tag" id="best-candidate-pulls-tag">Pulls: 22</span>
+            </div>
+            <button class="btn-text-link" id="btn-view-prompt-diff">View Prompt Diff &rarr;</button>
+          </div>
+        </div>
+
+        <!-- Card 2: Iteration Selection History -->
+        <div class="technical-panel">
+          <div class="card-header-bar">
+            <span class="card-heading">Iteration Selection History</span>
+            <span class="badge-tag" id="iteration-counter-badge">Iteration 5 of 5 (Converged)</span>
+          </div>
+
+          <div class="selection-timeline" id="selection-timeline-container">
+            <!-- Timeline items populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Beam Search Pool Table -->
+      <div class="technical-table-card">
+        <div class="card-header-bar">
+          <span class="card-heading">Beam Search Candidates Pool (Beam Size B = 4, Expansion Factor k = 3)</span>
+          <span class="badge-tag">UCB Exploration c = 1.414</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="research-table">
+            <thead>
+              <tr>
+                <th>Candidate ID</th>
+                <th>Version Tag</th>
+                <th>Generation</th>
+                <th>Mean Score / Reward</th>
+                <th>Bandit UCB Score</th>
+                <th>Pull Count (n_i)</th>
+                <th>Pool Status</th>
+                <th>Directives Preview</th>
+              </tr>
+            </thead>
+            <tbody id="beam-pool-tbody">
+              <!-- Dynamically populated candidate rows -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Critic Feedback & Structured Textual Gradients -->
+      <div class="technical-panel">
+        <div class="card-header-bar">
+          <span class="card-heading">Gemma 4 E4B Critic Feedback &amp; Diagnostic Textual Gradients</span>
+          <span class="badge-tag amber">Structured 4-Field Gradient</span>
+        </div>
+
+        <div class="critic-grid">
+          <div class="gradient-card">
+            <span class="grad-field-num">01</span>
+            <span class="grad-field-title">Failure Symptom</span>
+            <p class="grad-field-content" id="grad-failure-symptom">Loading failure symptom...</p>
+          </div>
+
+          <div class="gradient-card">
+            <span class="grad-field-num">02</span>
+            <span class="grad-field-title">Root Cause Analysis</span>
+            <p class="grad-field-content" id="grad-root-cause">Loading root cause analysis...</p>
+          </div>
+
+          <div class="gradient-card">
+            <span class="grad-field-num">03</span>
+            <span class="grad-field-title">Prompt Deficiency</span>
+            <p class="grad-field-content" id="grad-prompt-deficiency">Loading prompt deficiency...</p>
+          </div>
+
+          <div class="gradient-card highlight-gradient">
+            <span class="grad-field-num">04</span>
+            <span class="grad-field-title">Directional Mutation Directive</span>
+            <p class="grad-field-content accent-emerald" id="grad-mutation-directive">Loading mutation directive...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 3: PROMPT EVOLUTION GRAPHS
+         ==================================================================== -->
+    <section class="research-section" id="section-graphs">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">03</span>
+          <span class="section-title">Prompt Evolution Graphs</span>
+        </div>
+        <p class="section-desc">
+          Empirical trajectories tracking Execution Accuracy, Valid Efficiency Score (VES), execution speedup, and candidate reward scores across optimization iterations.
+        </p>
+      </div>
+
+      <!-- 4 Separate Dedicated Graphs Grid -->
+      <div class="charts-2x2-grid">
+        <!-- Graph 1: Semantic SQL Execution Accuracy (EX) -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <span class="chart-title">1. Semantic SQL Execution Accuracy (EX)</span>
+              <span class="chart-subtitle">Phase 1 iterative progression on Spider training mini-batches</span>
+            </div>
+            <span class="badge-tag emerald" id="chart-val-ex">85.1% Final</span>
+          </div>
+          <div class="chart-canvas-container">
+            <canvas id="chart-semantic-ex"></canvas>
+          </div>
+          <div class="chart-footer-note">
+            X-axis: Iteration (0 to 5) &bull; Y-axis: Execution Accuracy (%) &bull; Baseline: 64.2% &rarr; 85.1% (+20.9%)
+          </div>
+        </div>
+
+        <!-- Graph 2: Physical Optimization VES -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <span class="chart-title">2. Physical Optimization Valid Efficiency Score (VES)</span>
+              <span class="chart-subtitle">Compound metric balancing correctness and query execution acceleration</span>
+            </div>
+            <span class="badge-tag emerald" id="chart-val-ves">80.8 Final</span>
+          </div>
+          <div class="chart-canvas-container">
+            <canvas id="chart-physical-ves"></canvas>
+          </div>
+          <div class="chart-footer-note">
+            X-axis: Iteration (0 to 5) &bull; Y-axis: VES Score (%) &bull; Baseline CBO: 58.1% &rarr; 80.8% (+22.7%)
+          </div>
+        </div>
+
+        <!-- Graph 3: Execution Speedup -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <span class="chart-title">3. Physical Execution Speedup (T_base / T_opt)</span>
+              <span class="chart-subtitle">Runtime acceleration over PostgreSQL unhinted cost-based planner</span>
+            </div>
+            <span class="badge-tag cyan" id="chart-val-speedup">2.71&times; Final</span>
+          </div>
+          <div class="chart-canvas-container">
+            <canvas id="chart-execution-speedup"></canvas>
+          </div>
+          <div class="chart-footer-note">
+            X-axis: Iteration (0 to 5) &bull; Y-axis: Speedup Ratio (&times;) &bull; Baseline: 1.00&times; &rarr; 2.71&times;
+          </div>
+        </div>
+
+        <!-- Graph 4: Optimization Reward / Candidate Score -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <span class="chart-title">4. ProTeGi Candidate Optimization Reward (R)</span>
+              <span class="chart-subtitle">Empirical mean candidate score tracked in beam search pool</span>
+            </div>
+            <span class="badge-tag amber" id="chart-val-reward">R = 2.71 / EX = 0.851</span>
+          </div>
+          <div class="chart-canvas-container">
+            <canvas id="chart-optimization-reward"></canvas>
+          </div>
+          <div class="chart-footer-note">
+            X-axis: Iteration (0 to 5) &bull; Y-axis: Mean Empirical Reward &bull; Phase 1: 0.642 &rarr; 0.851 | Phase 2: 1.00 &rarr; 2.71
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 4: FINAL OPTIMIZED PROMPTS
+         ==================================================================== -->
+    <section class="research-section" id="section-prompts">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">04</span>
+          <span class="section-title">Final Optimized Prompts vs. Baseline</span>
+        </div>
+        <p class="section-desc">
+          Direct side-by-side comparison between initial zero-shot seed prompts and the finalized, frozen prompts produced by ProTeGi natural-language gradient descent.
+        </p>
+      </div>
+
+      <!-- Prompt Category Switcher -->
+      <div class="sub-nav-bar">
+        <button class="sub-nav-btn active" id="btn-prompt-view-sem" data-category="sem">
+          Semantic SQL Generator Prompt (P_SQL*)
+        </button>
+        <button class="sub-nav-btn" id="btn-prompt-view-phys" data-category="phys">
+          Physical Plan Optimizer Prompt (P_QO*)
+        </button>
+      </div>
+
+      <!-- Side-by-Side Prompt Comparison View -->
+      <div class="prompt-comparison-grid" id="prompt-comparison-container">
+        <!-- Baseline Card -->
+        <div class="prompt-code-panel">
+          <div class="panel-header">
+            <div>
+              <span class="panel-title" id="prompt-baseline-title">Original Baseline Seed Prompt</span>
+              <span class="panel-version" id="prompt-baseline-version">v0.1-baseline-seed &bull; Generation 0</span>
+            </div>
+            <button class="btn-copy" id="btn-copy-baseline" data-target="code-baseline">
+              <span>Copy Baseline</span>
+            </button>
+          </div>
+          <pre class="prompt-code-block" id="code-baseline">Loading baseline prompt...</pre>
+        </div>
+
+        <!-- Final Optimized Card -->
+        <div class="prompt-code-panel optimized-border">
+          <div class="panel-header">
+            <div>
+              <span class="panel-title accent-emerald" id="prompt-optimized-title">Final Optimized Prompt (Frozen)</span>
+              <span class="panel-version" id="prompt-optimized-version">P_SQL* &bull; Iteration 5 &bull; Locked</span>
+            </div>
+            <button class="btn-copy primary" id="btn-copy-optimized" data-target="code-optimized">
+              <span>Copy Optimized Prompt</span>
+            </button>
+          </div>
+          <pre class="prompt-code-block" id="code-optimized">Loading final optimized prompt...</pre>
+        </div>
+      </div>
+
+      <!-- Prompt Metadata & Configuration Strip -->
+      <div class="prompt-meta-card" id="prompt-active-meta">
+        <div class="meta-row">
+          <span>Target Model: <b id="meta-prompt-model">Qwen/Qwen2.5-Coder-3B-Instruct</b></span>
+          <span>Decoding Constraint: <b id="meta-prompt-constraint">PICARD Level 3</b></span>
+          <span>Optimization Iterations: <b>5</b></span>
+          <span>Convergence Delta: <b class="accent-emerald" id="meta-prompt-gain">+20.9% EX</b></span>
+          <span>Freeze Status: <b class="accent-cyan">IMMUTABLE_LOCKED</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 5: TEST EVALUATION
+         ==================================================================== -->
+    <section class="research-section" id="section-evaluation">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">05</span>
+          <span class="section-title">Independent Test Evaluation (Held-Out Split)</span>
+        </div>
+        <p class="section-desc">
+          Rigorous evaluation of the finalized, frozen prompts (P_SQL* and P_QO*) on the untouched test split (1,034 queries across 20 unseen databases). Zero feedback into training.
+        </p>
+      </div>
+
+      <!-- Test Invariant Statement -->
+      <div class="test-invariant-banner">
+        <div class="invariant-indicator">&bull;</div>
+        <div class="invariant-content">
+          <b>Evaluation Isolation Protocol:</b> Evaluated exclusively on untouched held-out dev.json instances. Test evaluation results do not alter prompt lineages, compute gradient directives, or mutate any candidate in the beam pool.
+        </div>
+      </div>
+
+      <!-- Test Top Metrics -->
+      <div class="test-metrics-grid">
+        <div class="metric-hero-card">
+          <span class="metric-label">Execution Accuracy (EX)</span>
+          <div class="metric-val accent-emerald" id="test-ex-val">84.6%</div>
+          <span class="metric-sub">+20.4% over unoptimized zero-shot baseline</span>
+        </div>
+
+        <div class="metric-hero-card">
+          <span class="metric-label">Valid Efficiency Score (VES)</span>
+          <div class="metric-val accent-cyan" id="test-ves-val">79.4%</div>
+          <span class="metric-sub">Balanced semantic &amp; latency efficiency</span>
+        </div>
+
+        <div class="metric-hero-card">
+          <span class="metric-label">Execution Time (Mean Latency)</span>
+          <div class="metric-val" id="test-latency-val">19.8 ms</div>
+          <span class="metric-sub">Reduced from 48.2 ms baseline unhinted</span>
+        </div>
+
+        <div class="metric-hero-card highlight-card">
+          <span class="metric-label">Trimmed-Mean Speedup</span>
+          <div class="metric-val accent-emerald" id="test-speedup-val">2.38&times;</div>
+          <span class="metric-sub">68.4% buffer reads reduced &bull; 1.8% safe fallback</span>
+        </div>
+      </div>
+
+      <!-- Detailed Breakdown Table by Query Difficulty -->
+      <div class="technical-table-card">
+        <div class="card-header-bar">
+          <span class="card-heading">Test Split Performance Grouped by Query Difficulty</span>
+          <span class="badge-tag">1,034 Queries Evaluated</span>
+        </div>
+
+        <div class="table-responsive">
+          <table class="research-table">
+            <thead>
+              <tr>
+                <th>Difficulty Tier</th>
+                <th>Query Count</th>
+                <th>Baseline Latency (ms)</th>
+                <th>Optimized Latency (ms)</th>
+                <th>Measured Speedup</th>
+                <th>Execution Accuracy (EX)</th>
+                <th>VES Score</th>
+                <th>Buffer Reduction</th>
+                <th>Fallback Rate</th>
+              </tr>
+            </thead>
+            <tbody id="test-difficulty-tbody">
+              <!-- Dynamically populated from API -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Latency Reduction Visual Bars -->
+      <div class="latency-comparison-container">
+        <span class="card-heading" style="display: block; margin-bottom: 12px;">Latency Comparison: Baseline CBO vs Optimized pg_hint_plan (ms)</span>
+        <div class="latency-bars-grid" id="latency-bars-container">
+          <!-- Dynamically generated bars -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 6: EXPERIMENT CONFIGURATION
+         ==================================================================== -->
+    <section class="research-section" id="section-config">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">06</span>
+          <span class="section-title">Experiment Configuration &amp; Telemetry Contract</span>
+        </div>
+        <p class="section-desc">
+          Exact configuration parameters recorded by the backend pipeline and runtime execution sandbox. Only active, configured parameters are reported.
+        </p>
+      </div>
+
+      <div class="config-table-card">
+        <div class="table-responsive">
+          <table class="research-table config-table">
+            <thead>
+              <tr>
+                <th style="width: 32%;">Configuration Parameter</th>
+                <th style="width: 38%;">Recorded Specification</th>
+                <th style="width: 30%;">Operational Role</th>
+              </tr>
+            </thead>
+            <tbody id="config-params-tbody">
+              <!-- Dynamically populated from /api/configuration -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 7: QUERY LAB (Optional Interactive Verification Tool)
+         ==================================================================== -->
+    <section class="research-section" id="section-querylab">
+      <div class="section-header">
+        <div class="section-tag-row">
+          <span class="section-number">07</span>
+          <span class="section-title">Query Lab (Interactive Verification)</span>
+        </div>
+        <p class="section-desc">
+          Interactive verification playground: execute natural-language queries against selected Spider databases, inspect PICARD constraints, compare PostgreSQL execution plans, and audit differential telemetry.
+        </p>
+      </div>
+
+      <div class="query-lab-layout">
+        <!-- Sidebar: Database & Schema -->
+        <aside class="lab-sidebar">
+          <div class="sidebar-label">Active Database</div>
+          <select id="select-database" class="lab-select" aria-label="Select Database">
+            <option value="" disabled selected>Loading databases...</option>
+          </select>
+          <div class="engine-badge" id="active-engine-badge">Engine: SQLite &bull; PG Profiled</div>
+
+          <div class="sidebar-label" style="margin-top: 16px;">
+            <span>Schema Tables</span>
             <span class="badge-tag" id="sidebar-table-count">0 tables</span>
           </div>
-
-          <div class="db-selector-wrapper">
-            <select id="select-database" aria-label="Select Database">
-              <option value="" disabled selected>Loading databases...</option>
-            </select>
-          </div>
-
-          <div class="engine-status-pill">
-            <span id="active-engine-badge">Engine: SQLite 3.x (Semantic Mode)</span>
-          </div>
-
-          <div class="sidebar-section-title">
-            <span>Relational Schema Explorer</span>
-          </div>
-
-          <!-- Dynamic Schema Tree -->
-          <div class="tables-tree" id="schema-tree-container">
-            <div style="color: var(--text-muted); font-size: 0.8rem; padding: 12px;">Loading database catalog...</div>
+          <div class="schema-tree-box" id="schema-tree-container">
+            <div class="empty-state">Loading database schema...</div>
           </div>
         </aside>
 
-        <!-- Center Workspace -->
-        <div class="query-workspace">
-          <!-- Input Card -->
-          <div class="query-input-card">
+        <!-- Main Query Execution Panel -->
+        <div class="lab-main">
+          <div class="input-card">
             <div class="card-header-bar">
-              <span class="input-label">Natural-Language Question</span>
+              <span class="card-heading">Natural-Language Question</span>
               <span class="badge-tag" id="query-difficulty-badge">Auto Inferred</span>
             </div>
-
             <textarea
               id="nl-question-input"
-              class="nl-input-textarea"
-              placeholder="Enter a natural-language query, e.g.: Find the names of singers who have performed in concerts at stadiums with capacity over 50000"
+              class="lab-textarea"
+              placeholder="e.g.: Find the names of singers who have performed in concerts at stadiums with capacity over 50000"
             ></textarea>
 
-            <!-- Sample Prompts Strip -->
-            <div>
-              <span class="input-label" style="font-size: 0.7rem; margin-bottom: 6px; display: block;">Spider Dev Sample Queries:</span>
-              <div class="sample-questions-strip" id="sample-questions-strip">
-                <!-- Dynamically injected chips -->
-              </div>
+            <div class="sample-chips-row">
+              <span class="chip-label">Sample Questions:</span>
+              <div class="sample-chips-strip" id="sample-questions-strip"></div>
             </div>
 
-            <!-- Optional Custom SQL override toggle -->
-            <details style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">
-              <summary style="cursor: pointer; font-family: var(--font-mono);">Advanced: Inspect or override manual SQL</summary>
-              <textarea
-                id="custom-sql-input"
-                class="nl-input-textarea"
-                style="margin-top: 8px; font-family: var(--font-mono); font-size: 0.82rem; min-height: 60px;"
-                placeholder="Leave blank to let Qwen2.5-Coder generate SQL..."
-              ></textarea>
-            </details>
-
-            <div class="input-actions-row">
-              <div style="font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono);">
-                Model: Qwen2.5-Coder-32B + Gemma 4 E4B
-              </div>
-              <button class="btn-primary" id="btn-run-query">
-                <span id="run-spinner" style="display: none;">⏳</span>
+            <div class="lab-actions-row">
+              <span class="model-meta-tag">Pipeline: Qwen2.5-Coder-3B + Gemma 4 E4B</span>
+              <button class="btn-action primary" id="btn-run-query">
+                <span id="run-spinner" style="display: none;">&bull;</span>
                 <span>Run Query Pipeline</span>
               </button>
             </div>
           </div>
 
-          <!-- Pipeline Status Bar -->
-          <div class="pipeline-status-container">
-            <div class="card-header-bar" style="margin-bottom: 12px;">
-              <span class="input-label">Pipeline Execution Status</span>
-              <span class="badge-tag emerald" id="pipeline-overall-status">Idle / Ready</span>
-            </div>
-            <div class="pipeline-stepper" id="pipeline-stepper">
-              <div class="pipeline-step" id="step-1">
-                <span class="step-num">Step 01</span>
-                <span class="step-title">SQL Generation</span>
-                <span class="step-meta">Qwen2.5-Coder</span>
-              </div>
-              <div class="pipeline-step" id="step-2">
-                <span class="step-num">Step 02</span>
-                <span class="step-title">PICARD Validation</span>
-                <span class="step-meta">L3 Constrained</span>
-              </div>
-              <div class="pipeline-step" id="step-3">
-                <span class="step-num">Step 03</span>
-                <span class="step-title">Baseline EXPLAIN</span>
-                <span class="step-meta">Cost-Based Planner</span>
-              </div>
-              <div class="pipeline-step" id="step-4">
-                <span class="step-num">Step 04</span>
-                <span class="step-title">Physical Optimization</span>
-                <span class="step-meta">Gemma 4 E4B Hints</span>
-              </div>
-              <div class="pipeline-step" id="step-5">
-                <span class="step-num">Step 05</span>
-                <span class="step-title">Execution</span>
-                <span class="step-meta">Read-Only Guard</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Query Output: 4 TABS -->
-          <div class="output-tabs-container">
-            <div class="output-tabs-header">
-              <div class="output-tabs-list">
-                <button class="out-tab-btn active" data-tab="tab-content-sql">Generated SQL</button>
-                <button class="out-tab-btn" data-tab="tab-content-plan">Execution Plan</button>
-                <button class="out-tab-btn" data-tab="tab-content-results">Results</button>
-                <button class="out-tab-btn" data-tab="tab-content-perf">Performance</button>
-              </div>
-              <span class="badge-tag" id="output-meta-badge">Results Ready</span>
+          <!-- Output Tabs -->
+          <div class="lab-output-card">
+            <div class="output-tabs-strip">
+              <button class="out-tab-btn active" data-tab="tab-content-sql">Generated SQL</button>
+              <button class="out-tab-btn" data-tab="tab-content-plan">Execution Plan Diff</button>
+              <button class="out-tab-btn" data-tab="tab-content-results">Tabular Results</button>
+              <button class="out-tab-btn" data-tab="tab-content-perf">Performance Telemetry</button>
             </div>
 
-            <!-- Tab 1: Generated SQL -->
-            <div class="output-panel active" id="tab-content-sql">
-              <div class="card-header-bar" style="margin-bottom: 8px;">
-                <span class="input-label">Relational Query (Qwen2.5-Coder + PICARD Level 3)</span>
-                <div style="display: flex; gap: 8px;">
-                  <span class="badge-tag emerald" id="sql-syntax-badge">Syntax: VALID</span>
-                  <span class="badge-tag cyan" id="sql-schema-badge">Schema: VERIFIED</span>
+            <!-- Tab 1: SQL -->
+            <div class="out-panel active" id="tab-content-sql">
+              <div class="panel-header-sub">
+                <span>Relational Query (PICARD Tier 3 Constrained)</span>
+                <span class="badge-tag emerald" id="sql-syntax-badge">Syntax: VALID</span>
+              </div>
+              <pre class="code-box" id="generated-sql-display">-- Click "Run Query Pipeline" to synthesize and execute query</pre>
+              <div class="hint-callout" id="hint-directive-display">/*+ Synthesized pg_hint_plan: None */</div>
+            </div>
+
+            <!-- Tab 2: Execution Plan Diff -->
+            <div class="out-panel" id="tab-content-plan">
+              <div class="plans-split">
+                <div class="plan-box">
+                  <span class="plan-title">Default PostgreSQL Plan (Unhinted)</span>
+                  <div class="plan-spec">Join: <b id="default-join-order">Nested Loop</b> &bull; Cost: <b id="default-cost">840.0</b></div>
+                  <pre class="plan-tree" id="default-plan-tree">Default plan tree...</pre>
                 </div>
-              </div>
-              <div class="code-block-wrapper" id="generated-sql-display">
--- Click "Run Query Pipeline" to generate and execute relational SQL
-SELECT * FROM singer;
-              </div>
-              <div class="hint-directive-badge" id="hint-directive-display">
-                /*+ Synthesized pg_hint_plan Directive: None */
-              </div>
-            </div>
-
-            <!-- Tab 2: Execution Plan Comparison -->
-            <div class="output-panel" id="tab-content-plan">
-              <div class="plans-comparison-grid">
-                <!-- Default Plan Card -->
-                <div class="plan-card">
-                  <div class="plan-card-title">
-                    <span>Default PostgreSQL Plan</span>
-                    <span class="badge-tag">Unhinted CBO</span>
-                  </div>
-                  <div class="plan-metrics-row">
-                    <span>Join Order: <b id="default-join-order">Nested Loop</b></span>
-                    <span>Cost: <b id="default-cost">840.0</b></span>
-                  </div>
-                  <div class="plan-tree-view" id="default-plan-tree">
-                    - Aggregate
-                      -> Nested Loop
-                        -> Seq Scan on singer
-                        -> Seq Scan on concert
-                  </div>
-                </div>
-
-                <!-- Optimized Plan Card -->
-                <div class="plan-card optimized">
-                  <div class="plan-card-title">
-                    <span style="color: var(--accent-emerald);">Optimized PostgreSQL Plan</span>
-                    <span class="badge-tag emerald">Gemma 4 E4B Hinted</span>
-                  </div>
-                  <div class="plan-metrics-row">
-                    <span>Join Order: <b id="optimized-join-order">Hash Join</b></span>
-                    <span>Cost: <b id="optimized-cost">320.0</b></span>
-                  </div>
-                  <div class="plan-tree-view" id="optimized-plan-tree">
-                    - Aggregate
-                      -> Hash Join (concert -> singer)
-                        -> Index Scan using pk_singer on singer
-                        -> Hash
-                          -> Index Scan on concert
-                  </div>
-                </div>
-              </div>
-
-              <!-- Plan Structural Diff Table -->
-              <div style="margin-top: 16px;">
-                <span class="input-label" style="display: block; margin-bottom: 8px;">Plan Operators Comparison:</span>
-                <div class="table-responsive-wrapper">
-                  <table class="data-table">
-                    <thead>
-                      <tr>
-                        <th>Operator Dimension</th>
-                        <th>Default PostgreSQL CBO</th>
-                        <th>Optimized (pg_hint_plan)</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody id="plan-diff-tbody">
-                      <tr>
-                        <td>Join Tree Ordering</td>
-                        <td id="diff-join-order-def">(singer concert)</td>
-                        <td id="diff-join-order-opt" style="color: var(--accent-emerald);">((concert) singer)</td>
-                        <td><span class="badge-tag emerald">Optimal</span></td>
-                      </tr>
-                      <tr>
-                        <td>Join Algorithm</td>
-                        <td id="diff-join-algo-def">Nested Loop</td>
-                        <td id="diff-join-algo-opt" style="color: var(--accent-emerald);">Hash Join</td>
-                        <td><span class="badge-tag emerald">Accelerated</span></td>
-                      </tr>
-                      <tr>
-                        <td>Access Paths</td>
-                        <td id="diff-access-def">Seq Scan</td>
-                        <td id="diff-access-opt" style="color: var(--accent-emerald);">Index Scan</td>
-                        <td><span class="badge-tag emerald">Verified</span></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                <div class="plan-box optimized">
+                  <span class="plan-title accent-emerald">Optimized PostgreSQL Plan (Hinted)</span>
+                  <div class="plan-spec">Join: <b id="optimized-join-order">Hash Join</b> &bull; Cost: <b id="optimized-cost">320.0</b></div>
+                  <pre class="plan-tree" id="optimized-plan-tree">Optimized plan tree...</pre>
                 </div>
               </div>
             </div>
 
-            <!-- Tab 3: Tabular Results -->
-            <div class="output-panel" id="tab-content-results">
-              <div class="card-header-bar" style="margin-bottom: 10px;">
-                <span class="input-label">Actual Tabular Query Results (Sandboxed Execution)</span>
-                <span class="badge-tag emerald" id="results-count-badge">0 rows</span>
-              </div>
-              <div class="table-responsive-wrapper">
-                <table class="data-table" id="results-table">
-                  <thead id="results-thead">
-                    <tr><th>Result</th></tr>
-                  </thead>
-                  <tbody id="results-tbody">
-                    <tr><td style="color: var(--text-muted);">Execute query to see database records...</td></tr>
-                  </tbody>
+            <!-- Tab 3: Results Table -->
+            <div class="out-panel" id="tab-content-results">
+              <div class="table-responsive">
+                <table class="research-table" id="results-table">
+                  <thead id="results-thead"><tr><th>Column</th></tr></thead>
+                  <tbody id="results-tbody"><tr><td>No data executed yet.</td></tr></tbody>
                 </table>
               </div>
             </div>
 
-            <!-- Tab 4: Performance Comparison Hero Cards -->
-            <div class="output-panel" id="tab-content-perf">
-              <div class="performance-hero-strip">
-                <!-- Card 1: Default Plan -->
-                <div class="metric-hero-card">
-                  <span class="hero-metric-label">Default Plan Latency</span>
-                  <div class="hero-metric-value" id="perf-default-val">840 ms</div>
-                  <span class="hero-metric-subtext">Unhinted cost-based optimizer</span>
+            <!-- Tab 4: Performance -->
+            <div class="out-panel" id="tab-content-perf">
+              <div class="perf-strip">
+                <div class="perf-metric">
+                  <span class="p-label">Default Plan Latency</span>
+                  <div class="p-val" id="perf-default-val">840 ms</div>
                 </div>
-
-                <!-- Card 2: Optimized Plan -->
-                <div class="metric-hero-card">
-                  <span class="hero-metric-label">Optimized Plan Latency</span>
-                  <div class="hero-metric-value emerald" id="perf-optimized-val">320 ms</div>
-                  <span class="hero-metric-subtext">Gemma 4 E4B hinted execution</span>
+                <div class="perf-metric">
+                  <span class="p-label">Optimized Plan Latency</span>
+                  <div class="p-val accent-emerald" id="perf-optimized-val">320 ms</div>
                 </div>
-
-                <!-- Card 3: Measured Speedup -->
-                <div class="metric-hero-card highlight">
-                  <span class="hero-metric-label">Execution Speedup</span>
-                  <div class="hero-metric-value emerald" id="perf-speedup-val">2.63×</div>
-                  <span class="hero-metric-subtext" id="perf-speedup-sub">Faster with 0 fallback regressions</span>
-                </div>
-              </div>
-
-              <!-- Telemetry Metrics Grid -->
-              <div class="telemetry-breakdown-grid">
-                <div class="telemetry-tile">
-                  <span class="tile-label">Buffer Reads (Default)</span>
-                  <div class="tile-val" id="tele-reads-def">1,420 blocks</div>
-                </div>
-                <div class="telemetry-tile">
-                  <span class="tile-label">Buffer Reads (Optimized)</span>
-                  <div class="tile-val" style="color: var(--accent-emerald);" id="tele-reads-opt">380 blocks</div>
-                </div>
-                <div class="telemetry-tile">
-                  <span class="tile-label">Adaptive Timeout Guard</span>
-                  <div class="tile-val" id="tele-timeout-guard">1,008 ms</div>
-                </div>
-                <div class="telemetry-tile">
-                  <span class="tile-label">Fallback Status</span>
-                  <div class="tile-val" style="color: var(--accent-emerald);" id="tele-fallback-status">False (Safe)</div>
+                <div class="perf-metric">
+                  <span class="p-label">Measured Speedup</span>
+                  <div class="p-val accent-cyan" id="perf-speedup-val">2.63&times;</div>
                 </div>
               </div>
             </div>
-
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         2. PROMPT OPTIMIZATION (TextGrad / ProTeGi)
-         ==================================================================== -->
-    <section class="console-view" id="view-prompt-opt">
-      <div class="view-header">
-        <h1 class="view-heading">Prompt Optimization</h1>
-        <p class="view-subheading">Iterative prompt refinement via TextGrad & ProTeGi. Demonstrates the staged sequence: Phase 1 (Semantic SQL) freezes optimal prompt candidate before Phase 2 (Physical Planning) initializes.</p>
-      </div>
-
-      <div class="prompt-opt-layout">
-        <!-- Controller bar -->
-        <div class="opt-phase-controller">
-          <div class="phase-buttons-group">
-            <button class="phase-btn active" id="btn-phase1" data-phase="Phase 1: Semantic SQL">Phase 1: Semantic SQL</button>
-            <button class="phase-btn" id="btn-phase2" data-phase="Phase 2: Physical Planning">Phase 2: Physical Planning</button>
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 14px;">
-            <div class="phase-freeze-indicator" id="phase-freeze-pill">
-              <span>🔒 Phase 1 Frozen: Optimal P_SQL* Locked</span>
-            </div>
-            <button class="btn-secondary" id="btn-step-opt">
-              <span>Step Iteration (+1)</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Upper Grid: Iterations Chart & Best Candidate Card -->
-        <div class="opt-bento-grid">
-          <!-- Iterations Chart Card -->
-          <div class="bento-card">
-            <div class="card-header-bar">
-              <span class="input-label" id="opt-chart-title">Execution Accuracy (EX) Progression Across Iterations</span>
-              <span class="badge-tag emerald" id="opt-iteration-counter">Iteration 3 of 5</span>
-            </div>
-            <div style="height: 220px; width: 100%; position: relative;">
-              <canvas id="opt-progression-chart"></canvas>
-            </div>
-          </div>
-
-          <!-- Best Prompt Card -->
-          <div class="bento-card">
-            <div class="card-header-bar">
-              <span class="input-label">Best-Performing Candidate (Locked)</span>
-              <span class="badge-tag emerald" id="best-candidate-tag">Candidate A (v3.2)</span>
-            </div>
-            <div style="font-size: 0.88rem; line-height: 1.6; color: var(--text-primary); background: var(--bg-surface-elevated); padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle);" id="best-candidate-text">
-              Loading best candidate...
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto;">
-              <span class="badge-tag cyan" id="best-candidate-score">EX Score: 84.6%</span>
-              <button class="btn-secondary" id="btn-inspect-prompt-modal" style="font-size: 0.76rem; padding: 6px 12px;">
-                Inspect Full Artifact
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Lower Grid: Beam Pool & Critic Diagnostics -->
-        <div class="opt-bento-grid">
-          <!-- Active Beam Pool (4 Candidates) -->
-          <div class="bento-card">
-            <div class="card-header-bar">
-              <span class="input-label">Active Beam Candidate Pool (k = 4) & UCB Bandit Ranking</span>
-              <span class="badge-tag">Bandit c = 1.414</span>
-            </div>
-            <div class="beam-pool-list" id="beam-pool-container">
-              <!-- Dynamically populated candidates -->
-            </div>
-          </div>
-
-          <!-- Critic Diagnostics: 4 Structured Gradient Fields -->
-          <div class="bento-card">
-            <div class="card-header-bar">
-              <span class="input-label">Gemma 4 E4B Critic Diagnostics</span>
-              <span class="badge-tag amber">Structured Textual Gradients</span>
-            </div>
-
-            <div class="critic-gradients-box">
-              <div class="gradient-field-card">
-                <span class="gradient-field-title">1. Failure Symptom</span>
-                <p class="gradient-field-text" id="grad-symptom">Loading symptom...</p>
-              </div>
-              <div class="gradient-field-card">
-                <span class="gradient-field-title">2. Root Cause Analysis</span>
-                <p class="gradient-field-text" id="grad-root-cause">Loading root cause...</p>
-              </div>
-              <div class="gradient-field-card">
-                <span class="gradient-field-title">3. Prompt Deficiency</span>
-                <p class="gradient-field-text" id="grad-deficiency">Loading deficiency...</p>
-              </div>
-              <div class="gradient-field-card">
-                <span class="gradient-field-title">4. Directional Mutation Directive</span>
-                <p class="gradient-field-text" id="grad-directive" style="color: var(--accent-emerald);">Loading directive...</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         3. BENCHMARK EVALUATION (Spider 1.0)
-         ==================================================================== -->
-    <section class="console-view" id="view-benchmark">
-      <div class="view-header">
-        <h1 class="view-heading">Benchmark Evaluation</h1>
-        <p class="view-subheading">Comprehensive Spider 1.0 development split evaluation across query difficulty tiers. Validates Execution Accuracy (EX), latency speedups, and buffer statistics under strict split isolation.</p>
-      </div>
-
-      <!-- Controls & Active Engine Badge -->
-      <div class="benchmark-controls-bar">
-        <div style="display: flex; gap: 12px; align-items: center;">
-          <span style="font-size: 0.82rem; font-family: var(--font-mono); color: var(--text-secondary);">Dataset:</span>
-          <span class="badge-tag cyan">Spider 1.0 (1,034 Dev Queries)</span>
-          <span class="badge-tag emerald">Split: Development (Zero-Leakage)</span>
-        </div>
-        <div class="engine-status-pill">
-          <span>Active Engine: SQLite 3.x (Semantic Gold) | PostgreSQL 16 (Physical Hints)</span>
-        </div>
-      </div>
-
-      <!-- 4 Top KPI Cards -->
-      <div class="benchmark-kpis-grid">
-        <div class="kpi-metric-card">
-          <span class="kpi-title">Execution Accuracy (EX)</span>
-          <div class="kpi-number" style="color: var(--accent-emerald);" id="bm-ex-val">84.6%</div>
-          <span class="kpi-sub">+20.4% over baseline zero-shot</span>
-        </div>
-
-        <div class="kpi-metric-card">
-          <span class="kpi-title">Test Suite Accuracy (TS)</span>
-          <div class="kpi-number" id="bm-ts-val">81.2%</div>
-          <span class="kpi-sub">Augmented database states</span>
-        </div>
-
-        <div class="kpi-metric-card">
-          <span class="kpi-title">Trimmed-Mean Speedup</span>
-          <div class="kpi-number" style="color: var(--accent-emerald);" id="bm-speedup-val">2.38×</div>
-          <span class="kpi-sub">Over native PostgreSQL planner</span>
-        </div>
-
-        <div class="kpi-metric-card">
-          <span class="kpi-title">Buffer Read Reduction</span>
-          <div class="kpi-number" style="color: var(--accent-cyan);" id="bm-buffer-val">68.4%</div>
-          <span class="kpi-sub">I/O telemetry reduction</span>
-        </div>
-      </div>
-
-      <!-- Phase Comparison Breakdown -->
-      <div class="phases-breakdown-card">
-        <div class="card-header-bar">
-          <span class="input-label">Sequential Optimization Impact by Phase</span>
-          <span class="badge-tag">Spider 1.0 Staged Protocol</span>
-        </div>
-
-        <div class="phases-three-column">
-          <!-- Phase 1 Card -->
-          <div class="phase-audit-box">
-            <span class="phase-audit-title">Phase 1: Semantic SQL Refinement</span>
-            <div class="phase-audit-delta">+20.4% EX</div>
-            <p class="phase-audit-desc">Baseline 64.2% $\to$ Refined 84.6% EX. PICARD Level 3 token logit filtering and ProTeGi negative join-directives eliminated hallucinated join paths.</p>
-          </div>
-
-          <!-- Phase 2 Card -->
-          <div class="phase-audit-box highlight">
-            <span class="phase-audit-title">Phase 2: Physical Planning Refinement</span>
-            <div class="phase-audit-delta">2.38× Speedup</div>
-            <p class="phase-audit-desc">Baseline Latency 612 ms $\to$ Hinted 257 ms. Gemma 4 E4B synthesized Leading join trees and HashJoin algorithms, saving 68.4% buffer reads.</p>
-          </div>
-
-          <!-- Final Comparison -->
-          <div class="phase-audit-box">
-            <span class="phase-audit-title">Final PostgreSQL Comparison</span>
-            <div class="phase-audit-delta">0 Regressions</div>
-            <p class="phase-audit-desc">Adaptive timeout guard $T_{\text{timeout}} = \min(1.2 \times T_{\text{default}}, 30\text{s})$ triggered fallback in 1.8% of queries, guaranteeing non-regressive execution.</p>
-          </div>
-        </div>
-
-        <!-- Metric Distinction Disclaimer Callout -->
-        <div class="callout-disclaimer">
-          <span>ℹ</span>
-          <span><b>Metric Distinction Note:</b> Spider 1.0 official evaluation relies on Execution Accuracy (EX) and Test Suite Accuracy (TS). Valid Efficiency Score (VES) is reported here as an experimental research metric rather than an official Spider metric.</span>
-        </div>
-      </div>
-
-      <!-- Difficulty Breakdown Table -->
-      <div class="history-card">
-        <div class="card-header-bar">
-          <span class="input-label">Detailed Breakdown by Query Difficulty Tier</span>
-          <span class="badge-tag">1,034 Queries Evaluated</span>
-        </div>
-
-        <div class="table-responsive-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Difficulty Tier</th>
-                <th>Query Count</th>
-                <th>Execution Accuracy (EX)</th>
-                <th>Test Suite (TS)</th>
-                <th>Exact Match (EM)</th>
-                <th>Baseline Latency</th>
-                <th>Optimized Latency</th>
-                <th>Measured Speedup</th>
-                <th>Fallback Rate</th>
-              </tr>
-            </thead>
-            <tbody id="bm-difficulty-tbody">
-              <!-- Dynamically populated rows -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ====================================================================
-         4. EXPERIMENT HISTORY
-         ==================================================================== -->
-    <section class="console-view" id="view-history">
-      <div class="view-header">
-        <h1 class="view-heading">Experiment History</h1>
-        <p class="view-subheading">Track past optimization runs, prompt snapshots, and differential telemetry. Export structured logs for publication reports.</p>
-      </div>
-
-      <div class="history-card">
-        <div class="history-header-actions">
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <span class="input-label">Logged Experimental Runs</span>
-            <span class="badge-tag" id="history-runs-count">4 runs recorded</span>
-          </div>
-
-          <!-- Export Options -->
-          <div style="display: flex; gap: 10px;">
-            <a href="/api/experiments/export/jsonl" download="spider_experiments.jsonl" class="btn-secondary">
-              <span>Export JSONL</span>
-            </a>
-            <a href="/api/experiments/export/csv" download="spider_experiments.csv" class="btn-secondary">
-              <span>Export CSV</span>
-            </a>
-          </div>
-        </div>
-
-        <!-- Experiments Table -->
-        <div class="table-responsive-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Run ID</th>
-                <th>Phase</th>
-                <th>Dataset</th>
-                <th>Model Architecture</th>
-                <th>EX Accuracy</th>
-                <th>Physical Efficiency</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="experiments-table-tbody">
-              <!-- Dynamically populated runs -->
-            </tbody>
-          </table>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- Inspection Modal Drawer for Prompts / Run Traces -->
-  <div class="modal-overlay" id="inspection-modal">
-    <div class="modal-container">
-      <div class="modal-header">
-        <span class="console-title" id="modal-title">Artifact Inspection</span>
-        <button class="modal-close-btn" id="modal-close-btn">&times;</button>
-      </div>
-      <div id="modal-body-content" style="font-size: 0.85rem; line-height: 1.6; color: var(--text-secondary);">
-        <!-- Injected dynamically -->
-      </div>
-    </div>
+  <!-- Notification Toast for Copy to Clipboard -->
+  <div class="toast-notification" id="toast-notification">
+    Copied prompt text to clipboard
   </div>
+
+  <footer class="console-footer">
+    <div class="footer-inner">
+      <span>SQL Planning Research Console &bull; ProTeGi / TextGrad Benchmark Pipeline</span>
+      <span>PostgreSQL 16 &bull; pg_hint_plan &bull; Spider 1.0 Dataset</span>
+    </div>
+  </footer>
 
   <script src="/static/app.js"></script>
 </body>
